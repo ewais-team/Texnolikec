@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TEXNOLIKE — Prototip</title>
+  <style>
+    :root {
+      --bg: #0b0d14;
+      --card: #141926;
+      --accent: #ff6a00;
+      --accent2: #00d4ff;
+      --text: #f3f6fc;
+      --muted: #9aa5be;
+      --ok: #22c55e;
+      --lock: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 10px; padding: 14px 18px; background: #101521; border-bottom: 1px solid #232b40;
+      position: sticky; top: 0; z-index: 10;
+    }
+    .brand { font-weight: 800; font-size: 1.2rem; letter-spacing: .5px; color: var(--accent); }
+    .stats { display: flex; flex-wrap: wrap; gap: 8px; font-size: .9rem; }
+    .pill { background: var(--card); border: 1px solid #28324b; padding: 6px 10px; border-radius: 999px; }
+    .wrap { max-width: 980px; margin: 18px auto; padding: 0 14px 40px; }
+    .card {
+      background: var(--card); border: 1px solid #232b40; border-radius: 14px;
+      padding: 16px; margin-bottom: 14px;
+    }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    button {
+      background: #1f283d; color: var(--text); border: 1px solid #324061;
+      padding: 9px 14px; border-radius: 10px; cursor: pointer; font-weight: 600;
+    }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.active { outline: 2px solid var(--accent2); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    input, select {
+      background: #0e131e; color: var(--text); border: 1px solid #2d3854;
+      padding: 9px 12px; border-radius: 10px; width: 100%; margin-bottom: 10px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .item { border: 1px solid #27314a; border-radius: 12px; padding: 12px; background: #101521; }
+    .feed-item { border-left: 4px solid var(--accent2); padding: 10px 12px; background: #0f1420; border-radius: 10px; margin-bottom: 10px; }
+    .muted { color: var(--muted); font-size: .9rem; }
+    .ok { color: var(--ok); }
+    .lock { color: var(--lock); }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">TEXNOLIKE</div>
+    <div class="stats" id="statsBar"></div>
+  </header>
+
+  <div class="wrap">
+    <!-- LOGIN -->
+    <div class="card" id="authCard">
+      <h2>Kirish / Roʻyxatdan oʻtish</h2>
+      <p class="muted">Username va parol kiriting. Profil brauzerda saqlanadi.</p>
+      <input id="usernameInput" placeholder="Username (masalan: texno_user)" />
+      <input id="passwordInput" type="password" placeholder="Parol" />
+      <button class="primary" onclick="login()">Oʻyinga kirish</button>
+    </div>
+
+    <!-- GAME -->
+    <div id="gameArea" class="hidden">
+      <div class="tabs">
+        <button class="active" onclick="showTab('studio', this)">VD Studiya</button>
+        <button onclick="showTab('cafe', this)">TexnoCafe (5-lvl)</button>
+        <button onclick="showTab('shop', this)">Skin & Pet Doʻkon</button>
+        <button onclick="showTab('coins', this)">Like Coin ($2.99 / 100)</button>
+        <button onclick="logout()">Chiqish</button>
+      </div>
+
+      <!-- STUDIO -->
+      <div class="card tab" id="tab-studio">
+        <h3>TexnoLike YouTube & Instagram</h3>
+        <div class="row">
+          <select id="platformSelect" style="max-width:220px">
+            <option value="YouTube">TexnoLike YouTube</option>
+            <option value="Instagram">TexnoLike Instagram</option>
+          </select>
+          <input id="vdTitle" placeholder="VD sarlavhasi (masalan: Yangi setup!)" style="flex:1;min-width:200px" />
+        </div>
+        <button class="primary" onclick="publishVD()">VD olish va joylash</button>
+        <hr style="border-color:#232b40;margin:16px 0" />
+        <div id="feedList"></div>
+      </div>
+
+      <!-- CAFE -->
+      <div class="card tab hidden" id="tab-cafe">
+        <h3>TexnoCafe</h3>
+        <p id="cafeStatus"></p>
+        <button class="primary" id="cafeBtn" onclick="cafeVlog()">Kafeda VD olish (+Bonus)</button>
+      </div>
+
+      <!-- SHOP -->
+      <div class="card tab hidden" id="tab-shop">
+        <h3>Skinlar, Aksessuarlar va Petlar</h3>
+        <div class="grid" id="shopGrid"></div>
+      </div>
+
+      <!-- COINS -->
+      <div class="card tab hidden" id="tab-coins">
+        <h3>Like Coin Doʻkoni (100 LC = $2.99)</h3>
+        <p class="muted">Prototip simulyatsiyasi: bosganda balansga qoʻshiladi.</p>
+        <div class="grid" id="coinGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SHOP_ITEMS = [
+      { id: 'hoodie', name: 'Street Hoodie', type: 'Skin', price: 50 },
+      { id: 'cafe_fit', name: 'Cafe Visitor', type: 'Skin', price: 250 },
+      { id: 'neon_gamer', name: 'Neon Gamer', type: 'Skin', price: 1000 },
+      { id: 'cyber_ninja', name: 'Cyber Ninja', type: 'Skin', price: 15000 },
+      { id: 'king', name: 'TexnoLike King', type: 'Skin', price: 100000 },
+      { id: 'cam', name: 'Vlogger Kamera', type: 'Aksessuar', price: 80 },
+      { id: 'rgb_mic', name: 'RGB Mikrofon', type: 'Aksessuar', price: 450 },
+      { id: 'cat', name: 'Pixel Cat', type: 'Pet', price: 300 },
+      { id: 'dragon', name: 'Gold Dragon', type: 'Pet', price: 35000 }
+    ];
+
+    const COIN_PACKS = [
+      [100, 'Mini Start'], [500, 'Starter'], [1000, 'Blogger'], [10000, 'Creator'],
+      [100000, 'Pro'], [1e6, 'Influencer'], [1e7, 'Mega Star'], [1e8, 'Super Star'],
+      [1e9, 'Billionaire'], [1e10, 'Legend'], [1e11, 'Galactic'], [1e12, 'Infinity (1 Trln)']
+    ];
+
+    let currentUser = null;
+    let state = null;
+
+    function loadState(user) {
+      const raw = localStorage.getItem('texnolike_' + user);
+      if (raw) return JSON.parse(raw);
+      return {
+        username: user,
+        views: 0,
+        coins: 0,
+        owned: [],
+        equippedSkin: 'Boshlangʻich',
+        feed: []
+      };
+    }
+
+    function saveState() {
+      if (!currentUser || !state) return;
+      localStorage.setItem('texnolike_' + currentUser, JSON.stringify(state));
+    }
+
+    function getLevel() {
+      return 1 + Math.floor(state.views / 1000);
+    }
+
+    function login() {
+      const u = document.getElementById('usernameInput').value.trim();
+      const p = document.getElementById('passwordInput').value.trim();
+      if (!u || !p) return alert('Username va parol kiriting.');
+      const passKey = 'texnolike_pass_' + u;
+      const savedPass = localStorage.getItem(passKey);
+      if (savedPass && savedPass !== p) return alert('Parol notoʻgʻri.');
+      localStorage.setItem(passKey, p);
+      currentUser = u;
+      state = loadState(u);
+      document.getElementById('authCard').classList.add('hidden');
+      document.getElementById('gameArea').classList.remove('hidden');
+      render();
+    }
+
+    function logout() {
+      saveState();
+      currentUser = null;
+      state = null;
+      document.getElementById('gameArea').classList.add('hidden');
+      document.getElementById('authCard').classList.remove('hidden');
+      document.getElementById('statsBar').innerHTML = '';
+    }
+
+    function showTab(name, btn) {
+      document.querySelectorAll('.tab').forEach(el => el.classList.add('hidden'));
+      document.getElementById('tab-' + name).classList.remove('hidden');
+      document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    function publishVD() {
+      const platform = document.getElementById('platformSelect').value;
+      const title = document.getElementById('vdTitle').value.trim() || 'Yangi TEXNOLIKE VD';
+      const bonusMult = 1 + state.owned.length * 0.1;
+      const viewsGain = Math.round((450 + Math.random() * 1400) * bonusMult);
+      const likesGain = Math.round(viewsGain * (0.12 + Math.random() * 0.18));
+
+      state.views += viewsGain;
+      state.coins += likesGain;
+      state.feed.unshift({
+        id: Date.now(), platform, title, views: viewsGain, likes: likesGain, author: state.username
+      });
+      document.getElementById('vdTitle').value = '';
+      saveState();
+      render();
+    }
+
+    function likePost(id) {
+      const post = state.feed.find(p => p.id === id);
+      if (!post) return;
+      post.likes += 1;
+      state.coins += 1;
+      saveState();
+      render();
+    }
+
+    function cafeVlog() {
+      if (getLevel() < 5) return;
+      state.views += 1500;
+      state.coins += 300;
+      state.feed.unshift({
+        id: Date.now(), platform: 'TexnoCafe', title: 'Kafe Vlog (5-lvl bonus)', views: 1500, likes: 300, author: state.username
+      });
+      saveState();
+      render();
+    }
+
+    function buyItem(id) {
+      const item = SHOP_ITEMS.find(i => i.id === id);
+      if (!item || state.owned.includes(id) || state.coins < item.price) return;
+      state.coins -= item.price;
+      state.owned.push(id);
+      if (item.type === 'Skin') state.equippedSkin = item.name;
+      saveState();
+      render();
+    }
+
+    function buyCoins(amount) {
+      state.coins += amount;
+      saveState();
+      render();
+    }
+
+    function fmt(n) {
+      return Number(n).toLocaleString('en-US');
+    }
+
+    function render() {
+      const lvl = getLevel();
+      document.getElementById('statsBar').innerHTML = `
+        <span class="pill">@${state.username}</span>
+        <span class="pill">Daraja: <b>${lvl}</b></span>
+        <span class="pill">Prosmotr: <b>${fmt(state.views)}</b></span>
+        <span class="pill">Like Coin: <b>${fmt(state.coins)}</b></span>
+        <span class="pill">Skin: <b>${state.equippedSkin}</b></span>
+      `;
+
+      const cafeOk = lvl >= 5;
+      document.getElementById('cafeStatus').innerHTML = cafeOk
+        ? '<span class="ok">TexnoCafe ochildi! Doʻstlar bilan VD olishingiz mumkin.</span>'
+        : `<span class="lock">Yopiq: TexnoCafe uchun 5-daraja kerak (hozir ${lvl}-daraja, ${fmt(Math.max(0, 4000 - state.views))} prosmotr qoldi).</span>`;
+      document.getElementById('cafeBtn').disabled = !cafeOk;
+
+      document.getElementById('feedList').innerHTML = state.feed.map(p => `
+        <div class="feed-item">
+          <b>[${p.platform}] ${p.title}</b> <span class="muted">by @${p.author}</span><br/>
+          <span class="muted">Prosmotr: ${fmt(p.views)} • Like: ${fmt(p.likes)}</span><br/>
+          <button onclick="likePost(${p.id})" style="margin-top:6px">+1 Like (+1 LC)</button>
+        </div>
+      `).join('') || '<p class="muted">Hali VD yoʻq. Birinchi VD ni joylang!</p>';
+
+      document.getElementById('shopGrid').innerHTML = SHOP_ITEMS.map(item => {
+        const owned = state.owned.includes(item.id);
+        const canBuy = !owned && state.coins >= item.price;
+        return `
+          <div class="item">
+            <b>${item.name}</b><br/>
+            <span class="muted">${item.type} • ${fmt(item.price)} LC</span><br/>
+            <button style="margin-top:8px" ${canBuy ? '' : 'disabled'} onclick="buyItem('${item.id}')">
+              ${owned ? 'Olingan' : 'Sotib olish'}
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('coinGrid').innerHTML = COIN_PACKS.map(([amt, label]) => {
+        const price = ((amt / 100) * 2.99).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return `
+          <div class="item">
+            <b>${label}</b><br/>
+            <span class="muted">${fmt(amt)} Like Coin</span><br/>
+            <div style="margin:6px 0">$${price}</div>
+            <button class="primary" onclick="buyCoins(${amt})">Balansga qoʻshish</button>
+          </div>
+        `;
+      }).join('');
+    }
+  </script>
+</body>
+</html>
